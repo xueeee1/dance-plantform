@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>机器人舞蹈管理平台</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome 图标库 (替代 Lucide 图标) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- React & ReactDOM (生产环境压缩版) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel 用于在浏览器中实时编译 JSX 代码 -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    /* 全局自定义滚动条和文本排版样式 */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #1a1a1a; 
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #444; 
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #555; 
+    }
+    .writing-vertical-lr {
+      writing-mode: vertical-lr;
+    }
+  </style>
+</head>
+<body class="bg-[#0f172a] text-white overflow-hidden">
+  
+  <!-- React 应用挂载点 -->
+  <div id="root"></div>
+
+  <!-- React 业务逻辑代码 -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- 图标组件适配层 (将原本的 Lucide 替换为 FontAwesome 兼容组件) ---
+    const FaIcon = ({ icon, className }) => (
+      <span className={`inline-flex items-center justify-center ${className || ''}`}>
+        <i className={icon}></i>
+      </span>
+    );
+    const MonitorIcon = (props) => <FaIcon icon="fa-solid fa-desktop" {...props} />;
+    const Play = (props) => <FaIcon icon="fa-solid fa-play" {...props} />;
+    const Pause = (props) => <FaIcon icon="fa-solid fa-pause" {...props} />;
+    const Square = (props) => <FaIcon icon="fa-solid fa-square" {...props} />;
+    const Plus = (props) => <FaIcon icon="fa-solid fa-plus" {...props} />;
+    const Trash2 = (props) => <FaIcon icon="fa-regular fa-trash-can" {...props} />;
+    const Edit = (props) => <FaIcon icon="fa-regular fa-pen-to-square" {...props} />;
+    const Download = (props) => <FaIcon icon="fa-solid fa-download" {...props} />;
+    const Search = (props) => <FaIcon icon="fa-solid fa-magnifying-glass" {...props} />;
+    const Volume2 = (props) => <FaIcon icon="fa-solid fa-volume-high" {...props} />;
+    const LinkIcon = (props) => <FaIcon icon="fa-solid fa-link" {...props} />;
+    const Settings = (props) => <FaIcon icon="fa-solid fa-gear" {...props} />;
+    const Gamepad2 = (props) => <FaIcon icon="fa-solid fa-gamepad" {...props} />;
+    const User = (props) => <FaIcon icon="fa-regular fa-user" {...props} />;
+    const Maximize = (props) => <FaIcon icon="fa-solid fa-expand" {...props} />;
+    const ChevronLeft = (props) => <FaIcon icon="fa-solid fa-chevron-left" {...props} />;
+    const ChevronRight = (props) => <FaIcon icon="fa-solid fa-chevron-right" {...props} />;
+    const CheckCircle2 = (props) => <FaIcon icon="fa-regular fa-circle-check" {...props} />;
+    const X = (props) => <FaIcon icon="fa-solid fa-xmark" {...props} />;
+
+    // --- Mock Data 模拟数据 ---
+    const mockRobots = [
+      { id: '4211', mac: 'fc:23:cd:99:69:29', status: '离线' },
+      { id: '4300', mac: 'fc:23:cd:8f:70:43', status: '离线' },
+      { id: 'test002', mac: 'fc:23:cd:99:68:fd', status: '离线' },
+      { id: 'test', mac: 'fc:23:cd:99:79:13', status: '离线' },
+      { id: '7030', mac: 'fc:23:cd:91:40:35', status: '离线' },
+      { id: '测试', mac: '78:22:88:a7:3a:0b', status: '离线' },
+    ];
+
+    const mockDances = [
+      { name: '查尔斯顿', time: '0:24.7', size: '1.50 MB' },
+      { name: '风吹一夏', time: '0:22.7', size: '1.52 MB' },
+      { name: '洗澡舞', time: '0:44.4', size: '1.99 MB' },
+      { name: '摇摆舞', time: '1:34.3', size: '3.64 MB' },
+      { name: 'Pokerf Face', time: '1:19.7', size: '3.20 MB' },
+      { name: 'Can Do Can Go', time: '2:21.8', size: '5.00 MB' },
+      { name: '飞吻', time: '0:08.4', size: '1.12 MB' },
+      { name: '鞠躬', time: '0:07.4', size: '1.09 MB' },
+      { name: '拍屁股', time: '0:12.3', size: '1.24 MB' },
+      { name: '握手', time: '0:07.4', size: '1.09 MB' },
+    ];
+
+    const mockInteractions = [
+      { name: '握手1', desc: '天灵灵，地灵灵，握个小手...' },
+      { name: '拍屁股', desc: '呼wuwuu！终于跳完了...' },
+      { name: '握手', desc: '这个时候，如果手里能有...' },
+      { name: '鞠躬', desc: '走过路过不要错过，相聚...' },
+      { name: '飞吻', desc: '走过路过不要错过，相聚...' },
+    ];
+
+    const mockTemplates = [
+      { name: '剧场B', date: '2026-02-11 15:49:22' },
+      { name: '剧场A', date: '2026-02-11 15:47:21' },
+      { name: '华莎', date: '2026-01-30 14:19:52' },
+      { name: '东区——新方案3', date: '2026-01-21 20:54:36' },
+      { name: '东区——新方案2', date: '2026-01-21 20:21:02' },
+      { name: '东区——新方案1', date: '2026-01-21 19:25:35' },
+      { name: '东区方案 3', date: '2026-01-20 21:03:23' },
+      { name: '东区方案2', date: '2026-01-20 20:47:19' },
+      { name: '东区方案1', date: '2026-01-20 20:43:40' },
+      { name: '原点社区方案三', date: '2026-01-20 17:46:06' },
+      { name: '原点社区方案2', date: '2026-01-20 16:57:56' },
+      { name: '原点社区方案1', date: '2026-01-20 16:41:54' },
+    ];
+
+    // --- Components 组件 ---
+
+    const LoginScreen = ({ onLogin }) => (
+      <div className="h-full w-full bg-[#1e1e1e] flex items-center justify-center relative overflow-hidden">
+        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_bottom_right,_var(--tw-gradient-stops))] from-gray-500 via-[#1e1e1e] to-[#1e1e1e]"></div>
+        
+        <div className="w-[400px] bg-[#2d2d2d] rounded-md shadow-2xl p-10 relative z-10 border border-[#444]">
+          <h1 className="text-2xl text-white font-bold text-center mb-2 tracking-wider">机器人舞蹈管理平台</h1>
+          <p className="text-gray-400 text-xs text-center mb-8">欢迎回来，请登录您的账户</p>
+          
+          <div className="space-y-4">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <User className="h-4 w-4 text-gray-500" />
+              </div>
+              <input 
+                type="text" 
+                defaultValue="admin"
+                className="block w-full pl-10 pr-3 py-2 border border-gray-600 rounded bg-[#1e1e1e] text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
+              />
+            </div>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-gray-500 text-xl leading-none -mt-1">***</span>
+              </div>
+              <input 
+                type="password" 
+                defaultValue="password"
+                className="block w-full pl-10 pr-10 py-2 border border-gray-600 rounded bg-[#1e1e1e] text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
+              />
+              <div className="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer">
+                <MonitorIcon className="h-4 w-4 text-gray-500" />
+              </div>
+            </div>
+            
+            <button 
+              onClick={onLogin}
+              className="w-full bg-[#409eff] hover:bg-blue-500 text-white font-medium py-2 px-4 rounded transition-colors mt-6"
+            >
+              登 录
+            </button>
+          </div>
+          
+          <p className="text-center text-gray-600 text-xs mt-8">Copyright © 2024 Unitree</p>
+        </div>
+      </div>
+    );
+
+    const Preview3DArea = ({ title, buttonText, bottomOverlay }) => (
+      <div className="flex-1 bg-[#1e1e1e] border border-[#333] rounded-md m-2 relative flex flex-col overflow-hidden">
+        <div className="p-3 border-b border-[#333] flex justify-between items-center bg-[#252525]">
+          <span className="text-white text-sm font-medium">{title}</span>
+          <Maximize className="h-4 w-4 text-gray-400 cursor-pointer hover:text-white" />
+        </div>
+        <div className="flex-1 relative" style={{
+          backgroundImage: 'linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px)',
+          backgroundSize: '40px 40px',
+          backgroundPosition: 'center center'
+        }}>
+          <button className="absolute top-4 right-4 bg-transparent border border-gray-500 text-gray-300 px-3 py-1 text-xs rounded hover:text-white hover:border-white transition-colors">
+            回到初始视角
+          </button>
+
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+             <div className="flex flex-col items-center">
+                <div className="w-8 h-10 bg-gray-300 rounded-t-lg relative">
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-6 h-6 bg-gray-800 rounded-full border-2 border-gray-300"></div>
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[8px] text-gray-800 font-bold tracking-tighter">GALBOT</div>
+                </div>
+                <div className="w-12 h-16 bg-white rounded-md mt-1 relative flex justify-between">
+                  <div className="w-3 h-14 bg-gray-300 -ml-4 mt-1 rounded-full"></div>
+                  <div className="w-3 h-14 bg-gray-300 -mr-4 mt-1 rounded-full"></div>
+                </div>
+                <div className="flex gap-2 mt-1">
+                   <div className="w-3 h-16 bg-gray-300 rounded-full"></div>
+                   <div className="w-3 h-16 bg-gray-300 rounded-full"></div>
+                </div>
+                <div className="w-24 h-4 bg-black/40 rounded-[100%] mt-2 blur-sm"></div>
+             </div>
+          </div>
+
+          {bottomOverlay && (
+            <div className="absolute bottom-4 left-4 text-gray-400 text-xs space-y-1 bg-black/50 p-2 rounded">
+              <p>已选机器人：</p>
+              <p>已选舞蹈：</p>
+              <p>已选音乐：</p>
+            </div>
+          )}
+
+          <button className="absolute bottom-4 right-4 bg-[#6366f1] hover:bg-indigo-500 text-white px-6 py-2 rounded text-sm font-medium transition-colors shadow-lg">
+            {buttonText}
+          </button>
+        </div>
+      </div>
+    );
+
+    const RobotSidebar = () => (
+      <div className="h-64 border-b border-[#333] flex flex-col bg-[#252525]">
+        <div className="p-3 flex justify-between items-center border-b border-[#333]">
+          <span className="text-white text-sm font-medium">机器人选择</span>
+          <span className="text-gray-300 text-sm cursor-pointer hover:text-white">全选</span>
+        </div>
+        <div className="flex-1 overflow-y-auto p-2 grid grid-cols-2 gap-2 content-start custom-scrollbar">
+          {mockRobots.map((robot, i) => (
+            <div key={i} className={`p-2 rounded bg-[#333] flex items-center justify-between border ${i === 0 ? 'border-blue-500' : 'border-transparent'} cursor-pointer hover:bg-[#3a3a3a]`}>
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-gray-500"></div>
+                <div>
+                  <div className="text-gray-200 text-xs font-medium">{robot.id}</div>
+                  <div className="text-gray-500 text-[10px] scale-90 origin-left">{robot.mac}</div>
+                </div>
+              </div>
+              <span className="text-gray-500 text-xs">{robot.status}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+
+    const PerformanceView = () => (
+      <div className="flex flex-col h-full">
+        <div className="flex flex-1 overflow-hidden">
+          <div className="w-80 border-r border-[#333] flex flex-col bg-[#252525]">
+            <RobotSidebar />
+            <div className="flex-1 flex flex-col overflow-hidden">
+               <div className="p-3 border-b border-[#333] flex gap-4">
+                  <span className="text-white text-sm font-medium border-b-2 border-blue-500 pb-1 cursor-pointer">舞蹈/动作选择</span>
+                  <span className="text-gray-400 text-sm font-medium hover:text-white cursor-pointer pb-1">音乐选择</span>
+               </div>
+               <div className="flex-1 overflow-y-auto p-2 grid grid-cols-2 gap-2 content-start custom-scrollbar">
+                  {mockDances.map((dance, i) => (
+                    <div key={i} className="bg-[#333] rounded overflow-hidden flex cursor-pointer hover:border-gray-500 border border-transparent">
+                      <div className="w-12 bg-gray-700 flex-shrink-0 flex items-center justify-center">
+                        <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'></path><rect x='8' y='2' width='8' height='4' rx='1' ry='1'></rect></svg>" alt="dance" className="w-6 h-6 opacity-50" />
+                      </div>
+                      <div className="p-2 flex flex-col justify-center w-full">
+                        <div className="text-gray-200 text-xs truncate font-medium">{dance.name}</div>
+                        <div className="text-gray-500 text-[10px] mt-1 flex items-center justify-between">
+                           <span>🏃</span>
+                           <span>{dance.time} | {dance.size}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+               </div>
+            </div>
+          </div>
+          <Preview3DArea title="演出预览" buttonText="启动真机跳舞" bottomOverlay={true} />
+        </div>
+        
+        <div className="h-40 border-t border-[#333] bg-[#252525] flex flex-col">
+          <div className="h-10 border-b border-[#333] flex items-center px-4 justify-between">
+            <span className="text-white text-sm font-medium">轨道同步</span>
+            <div className="flex items-center gap-4">
+               <Play className="h-5 w-5 text-gray-300 hover:text-white cursor-pointer fill-current" />
+               <span className="text-gray-400 text-xs font-mono">0:00.0 / 0:00.0</span>
+               <button className="bg-transparent border border-gray-600 text-gray-300 px-3 py-1 rounded text-xs hover:text-white hover:border-gray-400 ml-4">存为模版</button>
+               <button className="bg-[#333] border border-[#444] text-gray-300 px-3 py-1 rounded text-xs hover:text-white hover:bg-[#444]">模版库</button>
+            </div>
+          </div>
+          <div className="flex-1 relative flex custom-scrollbar overflow-x-auto overflow-y-hidden bg-[#1a1a1a]">
+            <div className="absolute top-0 left-0 w-[200%] h-6 flex border-b border-[#333] text-gray-500 text-[10px]">
+               {[...Array(20)].map((_, i) => (
+                 <div key={i} className="w-24 border-l border-[#333] pl-1 pt-1">{i === 0 ? '0:00' : `0:${(i * 5).toString().padStart(2, '0')}`}</div>
+               ))}
+            </div>
+            <div className="mt-6 flex-1 w-[200%] flex flex-col border-t border-[#333]">
+                <div className="flex-1 border-b border-[#333] flex items-center relative">
+                   <div className="w-8 h-full bg-[#2a2a2a] border-r border-[#333] flex items-center justify-center writing-vertical-lr text-gray-500 text-[10px]">舞蹈轨</div>
+                   <div className="absolute left-8 top-0 bottom-[-100%] w-0.5 bg-white z-10">
+                      <div className="absolute -top-6 -left-3 bg-white text-black text-[10px] px-1 rounded font-mono">0:00.0</div>
+                   </div>
+                </div>
+                <div className="flex-1 border-b border-[#333] flex items-center">
+                   <div className="w-8 h-full bg-[#2a2a2a] border-r border-[#333] flex items-center justify-center writing-vertical-lr text-gray-500 text-[10px]">音乐轨</div>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+    const InteractionView = () => (
+      <div className="flex h-full">
+        <div className="w-80 border-r border-[#333] flex flex-col bg-[#252525]">
+          <RobotSidebar />
+          <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="p-3 border-b border-[#333]">
+                <span className="text-white text-sm font-medium border-b-2 border-blue-500 pb-1">互动选择</span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
+                {mockInteractions.map((item, i) => (
+                  <div key={i} className="bg-[#333] rounded p-3 flex flex-col gap-2 border border-transparent hover:border-gray-500 cursor-pointer">
+                     <div className="flex justify-between items-center">
+                        <span className="text-gray-200 text-sm font-medium flex items-center gap-2">
+                          <span className="text-lg">{item.name === '握手1' ? '🤸' : item.name === '拍屁股' ? '🎊' : item.name === '握手' ? '🎉' : item.name === '鞠躬' ? '👋' : '🎊'}</span> 
+                          {item.name}
+                        </span>
+                        <Play className="h-5 w-5 text-gray-400 hover:text-white" />
+                     </div>
+                     <div className="flex gap-2">
+                        <div className="flex-1 bg-[#222] text-gray-400 text-xs p-1.5 rounded truncate">{item.desc}</div>
+                        <button className="bg-[#222] p-1.5 rounded text-gray-400 hover:text-white"><Volume2 className="h-4 w-4" /></button>
+                     </div>
+                  </div>
+                ))}
+              </div>
+          </div>
+        </div>
+        <Preview3DArea title="互动预览" buttonText="启动真机互动" bottomOverlay={false} />
+      </div>
+    );
+
+    const TemplateLibraryView = () => (
+      <div className="flex-1 bg-[#1a1a1a] p-6 flex flex-col h-full overflow-hidden">
+        <div className="flex justify-end mb-4">
+          <button className="bg-[#333] hover:bg-[#444] text-gray-300 px-4 py-2 rounded text-sm flex items-center gap-2 border border-[#444] transition-colors">
+            <Plus className="h-4 w-4" /> 导入模版
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {mockTemplates.map((template, i) => (
+              <div key={i} className="bg-[#2a2a2a] rounded overflow-hidden flex flex-col border border-[#333] hover:border-gray-500 group">
+                <div className="h-32 bg-[#222] relative border-b border-[#333] flex items-center justify-center">
+                  <div className="w-10 h-16 bg-gray-500 rounded-sm relative">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-4 h-4 bg-gray-800 rounded-full"></div>
+                    <div className="absolute top-1/2 -left-2 w-2 h-8 bg-gray-400 rounded-full rotate-45"></div>
+                    <div className="absolute top-1/2 -right-2 w-2 h-8 bg-gray-400 rounded-full -rotate-45"></div>
+                  </div>
+                  <div className="absolute bottom-4 w-20 h-2 bg-black/40 skew-x-[45deg] rounded blur-[2px]"></div>
+                </div>
+                <div className="p-3 flex-1 flex flex-col">
+                  <div className="text-gray-200 text-sm font-medium mb-1">{template.name}</div>
+                  <div className="text-gray-500 text-[10px] mb-2">创建于: {template.date}</div>
+                  <div className="mt-auto flex justify-end gap-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                     <Edit className="h-4 w-4 cursor-pointer hover:text-white" />
+                     <Trash2 className="h-4 w-4 cursor-pointer hover:text-white" />
+                     <Download className="h-4 w-4 cursor-pointer hover:text-white" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+
+    const SettingsView = () => {
+      const [activeTab, setActiveTab] = useState('robot'); 
+      const [activeSubTab, setActiveSubTab] = useState('dance-file'); 
+
+      const tabs = [
+        { id: 'robot', label: '机器人详情' },
+        { id: 'dance', label: '舞蹈/动作管理' },
+        { id: 'audio', label: '音频文件管理' },
+        { id: 'interaction', label: '互动文件管理' },
+      ];
+
+      return (
+        <div className="flex flex-col h-full bg-[#1a1a1a]">
+          <div className="flex border-b border-[#333] bg-[#252525] px-2 pt-2">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-6 py-3 text-sm font-medium rounded-t-md transition-colors ${
+                  activeTab === tab.id 
+                    ? 'bg-[#1a1a1a] text-blue-400 border-t border-l border-r border-[#333]' 
+                    : 'text-gray-400 hover:text-gray-200 bg-transparent'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-hidden p-4">
+            {activeTab === 'robot' && (
+              <div className="flex h-full gap-4">
+                <div className="w-80 bg-[#252525] rounded border border-[#333] flex flex-col">
+                  <div className="p-3 border-b border-[#333] flex justify-between items-center">
+                    <span className="text-white text-sm font-medium border-l-2 border-blue-500 pl-2">机器人列表</span>
+                    <button className="bg-transparent border border-gray-600 text-gray-300 px-2 py-1 rounded text-xs flex items-center gap-1 hover:text-white">
+                      <Plus className="h-3 w-3" /> 添加
+                    </button>
+                  </div>
+                  <div className="p-2 border-b border-[#333]">
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        placeholder="搜索机器人" 
+                        className="w-full bg-[#1a1a1a] border border-[#333] text-gray-300 text-sm rounded py-1.5 pl-3 pr-8 focus:outline-none focus:border-gray-500"
+                      />
+                      <Search className="absolute right-2 top-2 h-4 w-4 text-gray-500" />
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
+                    {mockRobots.map((robot, i) => (
+                      <div key={i} className={`p-3 rounded flex items-center justify-between border cursor-pointer ${i === 0 ? 'bg-[#2a2d3d] border-blue-900' : 'bg-[#1a1a1a] border-[#333] hover:border-gray-500'}`}>
+                        <div className="flex items-center gap-3">
+                          <div className="w-2 h-2 rounded-full bg-gray-500"></div>
+                          <div>
+                            <div className="text-gray-300 text-sm">{robot.id} <span className="text-gray-500 text-xs">({robot.status})</span></div>
+                            <div className="text-gray-600 text-xs">{robot.mac}</div>
+                          </div>
+                        </div>
+                        <Trash2 className="h-4 w-4 text-gray-500 hover:text-red-400" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 bg-[#252525] rounded border border-[#333] flex flex-col overflow-hidden">
+                   <div className="p-4 border-b border-[#333]">
+                      <h3 className="text-white font-medium border-l-2 border-blue-500 pl-2 mb-4">机器人详情</h3>
+                      <div className="space-y-3 max-w-2xl">
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">机器人名称</span><span className="text-gray-200">4211</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">SN编号</span><span className="text-gray-200">fc:23:cd:99:69:29</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">IP地址</span><span className="text-gray-200">192.168.8.54:43324</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">状态</span><span className="text-gray-200">离线</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">固件版本</span><span className="text-gray-200">1.0.0</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">连接时间</span><span className="text-gray-200">2026-01-23 12:16:35</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-400">模式信息</span><span className="text-gray-200">演出</span></div>
+                      </div>
+                   </div>
+                   <div className="p-4 flex-1 flex flex-col min-h-0">
+                      <div className="text-gray-400 text-sm mb-4">已导入舞蹈清单</div>
+                      <div className="flex-1 overflow-y-auto custom-scrollbar">
+                         <div className="grid grid-cols-2 gap-3">
+                           {[
+                             '握手1 (123:20.0s)', '拍屁股 (204:20.0s)', 
+                             '握手 (123:20.0s)', '鞠躬 (123:20.0s)',
+                             '飞吻 (140:00.0s)', '卧倒站立 (133:00.0s)',
+                             '主动卧倒 (69:00.0s)', '握手 (123:20.0s)',
+                             '拍屁股 (204:20.0s)', '鞠躬 (123:20.0s)',
+                             '飞吻 (140:00.0s)', 'Can Do Can Go (2363:20.0s)',
+                             'Pokerf Face (1328:40.0s)', '摇摆舞 (1571:40.0s)',
+                             '洗澡舞 (739:20.0s)', '风吹一夏 (377:40.0s)',
+                             '查尔斯顿 (412:20.0s)'
+                           ].map((item, idx) => (
+                             <div key={idx} className="bg-[#333] rounded px-4 py-3 flex items-center gap-2 text-sm text-gray-300 border border-transparent hover:border-gray-500">
+                               <span className="text-lg">{idx % 3 === 0 ? '🤸' : idx % 3 === 1 ? '🎉' : '🎊'}</span>
+                               <span className="truncate">{item.split(' ')[0]}</span>
+                               <span className="text-gray-500 text-xs ml-auto">{item.split(' ')[1]}</span>
+                             </div>
+                           ))}
+                         </div>
+                      </div>
+                   </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab !== 'robot' && (
+              <div className="bg-[#252525] rounded border border-[#333] h-full flex flex-col">
+                <div className="px-4 py-3 border-b border-[#333] flex gap-6">
+                  <button 
+                    className={`text-sm font-medium pb-2 border-b-2 ${activeSubTab.includes('file') ? 'text-white border-blue-500' : 'text-gray-400 border-transparent hover:text-gray-200'}`}
+                    onClick={() => setActiveSubTab(`${activeTab}-file`)}
+                  >
+                    {activeTab === 'dance' ? '舞蹈文件列表' : activeTab === 'audio' ? '音乐文件列表' : '互动文件列表'}
+                  </button>
+                  {activeTab === 'dance' && (
+                    <button 
+                      className={`text-sm font-medium pb-2 border-b-2 ${activeSubTab === 'action-list' ? 'text-white border-blue-500' : 'text-gray-400 border-transparent hover:text-gray-200'}`}
+                      onClick={() => setActiveSubTab('action-list')}
+                    >
+                      动作文件列表
+                    </button>
+                  )}
+                  {activeTab === 'audio' && (
+                    <button 
+                      className={`text-sm font-medium pb-2 border-b-2 ${activeSubTab === 'tts-list' ? 'text-white border-blue-500' : 'text-gray-400 border-transparent hover:text-gray-200'}`}
+                      onClick={() => setActiveSubTab('tts-list')}
+                    >
+                      TTS文件列表
+                    </button>
+                  )}
+                </div>
+
+                <div className="p-4 flex justify-end gap-3">
+                  {activeTab === 'dance' && (
+                    <button className="bg-transparent border border-gray-600 text-gray-300 px-4 py-1.5 rounded text-sm hover:text-white hover:border-gray-400">
+                      一键导入至在线机器人
+                    </button>
+                  )}
+                  <button className="bg-transparent border border-gray-600 text-gray-300 px-4 py-1.5 rounded text-sm flex items-center gap-1 hover:text-white hover:border-gray-400">
+                    <Plus className="h-4 w-4" /> 
+                    {activeTab === 'dance' ? '添加舞蹈' : activeTab === 'audio' ? '添加音乐' : '添加互动文件'}
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-auto custom-scrollbar">
+                  <table className="w-full text-left text-sm text-gray-400">
+                    <thead className="text-xs text-gray-500 bg-[#1a1a1a] border-y border-[#333]">
+                      <tr>
+                        <th className="px-6 py-3 font-medium">{activeTab === 'audio' ? '音乐' : activeTab === 'dance' ? '舞蹈' : '互动'}文件名称</th>
+                        <th className="px-6 py-3 font-medium w-32">时长</th>
+                        <th className="px-6 py-3 font-medium w-32">大小</th>
+                        <th className="px-6 py-3 font-medium w-48">导入时间</th>
+                        <th className="px-6 py-3 font-medium w-24 text-center">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(activeTab === 'dance' ? mockDances : activeTab === 'interaction' ? mockInteractions : mockDances).slice(0, 7).map((item, i) => (
+                        <tr key={i} className="border-b border-[#333] hover:bg-[#2a2a2a] transition-colors">
+                          <td className="px-6 py-4 font-medium text-gray-200 flex items-center gap-2">
+                             <span>{i % 2 === 0 ? '🏃' : '🎵'}</span>
+                             {item.name}
+                          </td>
+                          <td className="px-6 py-4">{item.time || '0:07.4'}</td>
+                          <td className="px-6 py-4">{item.size || '1.09 MB'}</td>
+                          <td className="px-6 py-4">2026-01-07 21:4{i}:0{i}</td>
+                          <td className="px-6 py-4 flex justify-center gap-3 text-gray-500">
+                            {activeTab === 'audio' && <Volume2 className="h-4 w-4 cursor-pointer hover:text-white" />}
+                            <Trash2 className="h-4 w-4 cursor-pointer hover:text-red-400" />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="p-4 border-t border-[#333] flex justify-end items-center gap-4 text-sm text-gray-400">
+                  <span>共 7 条</span>
+                  <select className="bg-[#1a1a1a] border border-[#333] rounded px-2 py-1 outline-none">
+                    <option>10条/页</option>
+                  </select>
+                  <div className="flex gap-1">
+                    <button className="px-2 py-1 bg-[#1a1a1a] border border-[#333] rounded rounded-l hover:bg-[#333]"><ChevronLeft className="h-4 w-4"/></button>
+                    <button className="px-3 py-1 bg-[#409eff] text-white rounded">1</button>
+                    <button className="px-2 py-1 bg-[#1a1a1a] border border-[#333] rounded rounded-r hover:bg-[#333]"><ChevronRight className="h-4 w-4"/></button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span>前往</span>
+                    <input type="text" defaultValue="1" className="w-10 bg-[#1a1a1a] border border-[#333] rounded px-2 py-1 text-center outline-none" />
+                    <span>页</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const RemoteGuideModal = ({ onClose }) => (
+      <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div className="bg-[#1a1a1a] w-full max-w-5xl rounded-lg shadow-2xl flex flex-col border border-[#333] overflow-hidden">
+          <div className="p-4 border-b border-[#333] flex justify-between items-center bg-[#222]">
+            <h2 className="text-xl text-white font-bold">遥控器仅限于单机操作</h2>
+            <button onClick={onClose} className="text-gray-400 hover:text-white"><X className="h-6 w-6" /></button>
+          </div>
+          <div className="p-8 flex gap-8">
+            <div className="w-1/2 flex items-center justify-center relative">
+              <div className="w-full aspect-[4/3] bg-gradient-to-b from-[#2a1a2a] to-[#1a1a2a] rounded-lg border border-[#333] flex items-center justify-center p-6 relative overflow-hidden">
+                 <div className="w-full h-48 bg-[#333] rounded-[30px] border-4 border-[#444] relative flex justify-between px-6 items-center shadow-2xl z-10">
+                    <div className="w-12 h-12 relative flex items-center justify-center">
+                      <div className="w-4 h-12 bg-[#222] rounded absolute"></div>
+                      <div className="w-12 h-4 bg-[#222] rounded absolute"></div>
+                    </div>
+                    <div className="w-40 h-24 bg-black rounded border-2 border-[#111]"></div>
+                    <div className="w-12 h-12 relative rotate-45">
+                       <div className="w-3 h-3 bg-[#222] rounded-full absolute top-0 left-1/2 -translate-x-1/2"></div>
+                       <div className="w-3 h-3 bg-[#222] rounded-full absolute bottom-0 left-1/2 -translate-x-1/2"></div>
+                       <div className="w-3 h-3 bg-[#222] rounded-full absolute left-0 top-1/2 -translate-y-1/2"></div>
+                       <div className="w-3 h-3 bg-[#222] rounded-full absolute right-0 top-1/2 -translate-y-1/2"></div>
+                    </div>
+                 </div>
+                 
+                 <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{stroke: '#6366f1', strokeWidth: 1, fill: 'none', opacity: 0.5}}>
+                    <path d="M 50,50 L 100,100" />
+                    <path d="M 350,50 L 300,100" />
+                    <path d="M 50,250 L 100,200" />
+                    <path d="M 350,250 L 300,200" />
+                 </svg>
+                 <div className="absolute top-4 text-[#6366f1] text-xs left-10">左摇杆</div>
+                 <div className="absolute top-4 text-[#6366f1] text-xs right-10">右摇杆</div>
+                 <div className="absolute top-10 text-xs text-white left-12">L1/L2</div>
+                 <div className="absolute top-10 text-xs text-white right-12">R1/R2</div>
+              </div>
+            </div>
+            
+            <div className="w-1/2">
+              <table className="w-full border-collapse border border-[#333] text-sm text-gray-300">
+                <tbody>
+                  <tr>
+                    <td className="border border-[#333] p-4 font-medium bg-[#222] w-1/4">模式切换<br/><span className="text-xs text-gray-500 font-normal">R+XYAB</span></td>
+                    <td className="border border-[#333] p-4">调试模式<br/>锁定模式<br/>运控模式</td>
+                    <td className="border border-[#333] p-4 text-center">Start<br/>R2+Y<br/>R2+X, X</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-[#333] p-4 font-medium bg-[#222]">交互功能<br/><span className="text-xs text-gray-500 font-normal">L+XYAB</span></td>
+                    <td className="border border-[#333] p-4">招手<br/>鞠躬<br/>握手</td>
+                    <td className="border border-[#333] p-4 text-center">L2+X<br/>L2+Y<br/>L2+A</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-[#333] p-4 font-medium bg-[#222]">舞蹈功能<br/><span className="text-xs text-gray-500 font-normal">L+上下左右</span></td>
+                    <td className="border border-[#333] p-4 leading-relaxed">风吹一夏<br/>查尔斯顿<br/>洗澡舞<br/>翻跟头<br/>趴着站起来</td>
+                    <td className="border border-[#333] p-4 text-center leading-relaxed">L2+上<br/>L2+下<br/>L2+左<br/>R2+左<br/>R2+右</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-[#333] p-4 font-medium bg-[#222]">其他</td>
+                    <td className="border border-[#333] p-4">进度程序<br/>杀死程序</td>
+                    <td className="border border-[#333] p-4 text-center">F1<br/>F3</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+    // --- Main App Logic ---
+    const MainApp = () => {
+      const [isLoggedIn, setIsLoggedIn] = useState(false);
+      const [currentView, setCurrentView] = useState('performance');
+      const [showRemoteGuide, setShowRemoteGuide] = useState(false);
+
+      if (!isLoggedIn) {
+        return <LoginScreen onLogin={() => setIsLoggedIn(true)} />;
+      }
+
+      return (
+        <div className="h-full w-full bg-[#141414] flex flex-col font-sans overflow-hidden">
+          <nav className="h-14 bg-[#1a1a1a] border-b border-[#333] flex items-center justify-between px-4 shrink-0">
+            <div className="flex items-center h-full">
+              <div className="text-white font-bold text-lg mr-10 tracking-widest">机器人舞蹈管理平台</div>
+              <div className="flex h-full">
+                <button 
+                  onClick={() => setCurrentView('performance')}
+                  className={`px-6 h-full text-sm font-medium transition-colors ${currentView === 'performance' ? 'text-white border-b-2 border-white' : 'text-gray-400 hover:text-gray-200'}`}
+                >
+                  演出
+                </button>
+                <button 
+                  onClick={() => setCurrentView('interaction')}
+                  className={`px-6 h-full text-sm font-medium transition-colors ${currentView === 'interaction' ? 'text-white border-b-2 border-white' : 'text-gray-400 hover:text-gray-200'}`}
+                >
+                  互动
+                </button>
+                <button 
+                  onClick={() => setCurrentView('templates')}
+                  className={`px-6 h-full text-sm font-medium transition-colors ${currentView === 'templates' ? 'text-white border-b-2 border-white' : 'text-gray-400 hover:text-gray-200'}`}
+                >
+                  模版库
+                </button>
+              </div>
+            </div>
+            
+            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 bg-[#2a2d2a] px-4 py-1.5 rounded-full border border-[#2a3a2a]">
+               <CheckCircle2 className="h-4 w-4 text-green-500" />
+               <span className="text-gray-300 text-sm">平台已连接</span>
+            </div>
+
+            <div className="flex items-center gap-6">
+               <LinkIcon className="h-4 w-4 text-gray-400 hover:text-white cursor-pointer" />
+               <div className="flex items-center gap-1 cursor-pointer group" onClick={() => setCurrentView('settings')}>
+                  <Settings className="h-4 w-4 text-gray-400 group-hover:text-white" />
+                  <span className={`text-sm ${currentView === 'settings' ? 'text-white' : 'text-gray-400 group-hover:text-white'}`}>设置</span>
+               </div>
+               <div className="flex items-center gap-1 cursor-pointer group" onClick={() => setShowRemoteGuide(true)}>
+                  <Gamepad2 className="h-4 w-4 text-gray-400 group-hover:text-white" />
+                  <span className="text-gray-400 text-sm group-hover:text-white">遥控指南</span>
+               </div>
+               <div className="flex items-center gap-3">
+                  <span className="text-gray-400 text-sm">演出模式</span>
+                  <div className="w-10 h-5 bg-blue-500 rounded-full relative cursor-pointer">
+                     <div className="absolute right-1 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                  </div>
+               </div>
+               <div className="flex items-center gap-2 border border-[#444] rounded px-2 py-1 bg-[#222] cursor-pointer">
+                  <span className="text-gray-300 text-sm">行走模式</span>
+                  <span className="text-gray-500 text-xs">▼</span>
+               </div>
+               <div className="w-8 h-8 rounded-full bg-[#333] flex items-center justify-center cursor-pointer border border-[#444]">
+                  <span className="text-white font-bold">G</span>
+               </div>
+            </div>
+          </nav>
+
+          <main className="flex-1 overflow-hidden relative">
+            {currentView === 'performance' && <PerformanceView />}
+            {currentView === 'interaction' && <InteractionView />}
+            {currentView === 'templates' && <TemplateLibraryView />}
+            {currentView === 'settings' && <SettingsView />}
+          </main>
+
+          {showRemoteGuide && <RemoteGuideModal onClose={() => setShowRemoteGuide(false)} />}
+        </div>
+      );
+    };
+
+    // --- Monitor Shell Component ---
+    // 这个组件作为外壳，负责处理完美的等比例缩放效果，并呈现笔记本外观
+    const MonitorShell = ({ children }) => {
+      const [scale, setScale] = useState(1);
+      const containerRef = useRef(null);
+
+      useEffect(() => {
+        const handleResize = () => {
+          if (!containerRef.current) return;
+          const actualWidth = containerRef.current.clientWidth;
+          setScale(actualWidth / 1440);
+        };
+
+        const resizeObserver = new ResizeObserver(() => {
+          handleResize();
+        });
+        
+        if (containerRef.current) {
+          resizeObserver.observe(containerRef.current);
+        }
+        
+        // 确保挂载后立即计算一次
+        setTimeout(handleResize, 10);
+
+        return () => resizeObserver.disconnect();
+      }, []);
+
+      return (
+        <div 
+          className="w-full h-screen flex flex-col items-center justify-center overflow-hidden bg-slate-900" 
+          style={{ backgroundImage: 'radial-gradient(circle at 50% 0%, #334155, #0f172a)' }}
+        >
+          {/* 笔记本整体包裹层 */}
+          <div className="flex flex-col items-center justify-center w-full relative z-10 px-2 sm:px-6">
+            
+            {/* 屏幕部分 (B面) */}
+            <div 
+              className="bg-[#111] p-1.5 sm:p-3 sm:pb-4 rounded-t-xl sm:rounded-t-3xl border-2 border-[#333] border-b border-b-[#000] shadow-[0_-5px_20px_rgba(0,0,0,0.5)] flex flex-col items-center relative z-10 w-full"
+              style={{ 
+                 maxWidth: '1440px',
+                 width: 'min(98vw, calc((100vh - 4rem) * 1.6))' // 极大增加占比
+              }}
+            >
+              {/* 摄像头 */}
+              <div className="w-1 h-1 sm:w-2 sm:h-2 bg-[#050505] rounded-full mb-1.5 sm:mb-3 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1)] border border-[#222]"></div>
+              
+              {/* 屏幕发光区 */}
+              <div 
+                ref={containerRef} 
+                className="bg-black overflow-hidden relative shadow-[inset_0_0_15px_rgba(0,0,0,1)] w-full rounded-sm"
+                style={{ aspectRatio: '16 / 10' }}
+              >
+                 {/* 屏幕反光特效 */}
+                 <div className="absolute inset-0 pointer-events-none bg-gradient-to-tr from-transparent via-transparent to-white/5 z-50"></div>
+                 
+                 {/* 等比例缩放的真实应用容器 */}
+                 <div style={{
+                    width: '1440px',
+                    height: '900px',
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0
+                 }}>
+                    {children}
+                 </div>
+              </div>
+
+              {/* Logo */}
+              <div className="absolute bottom-1 font-bold text-[#444] tracking-widest text-[6px] sm:text-[9px] uppercase">
+                Macbook
+              </div>
+            </div>
+
+            {/* 笔记本键盘底座边沿 (C面边缘) */}
+            <div 
+               className="relative z-20 flex flex-col items-center w-full"
+               style={{ 
+                 maxWidth: '1440px',
+                 width: 'min(98vw, calc((100vh - 4rem) * 1.6))'
+               }}
+            >
+               {/* 黑色转轴 */}
+               <div className="w-1/2 sm:w-1/3 h-1.5 sm:h-2.5 bg-gradient-to-b from-[#111] to-[#050505] absolute top-0 rounded-b-md shadow-inner"></div>
+               
+               {/* 金属底座 */}
+               <div className="w-[101%] sm:w-[102%] h-2.5 sm:h-4 bg-gradient-to-b from-[#e2e8f0] via-[#cbd5e1] to-[#94a3b8] rounded-b-xl sm:rounded-b-2xl shadow-[0_20px_40px_rgba(0,0,0,0.9)] border-t border-[#fff] flex justify-center -ml-[0.5%] sm:-ml-[1%]">
+                  {/* 开合凹槽 */}
+                  <div className="w-16 sm:w-24 h-1 sm:h-1.5 bg-gradient-to-b from-[#94a3b8] to-[#64748b] rounded-b-md shadow-inner"></div>
+               </div>
+            </div>
+            
+          </div>
+        </div>
+      );
+    };
+
+    function App() {
+      // 将原来的内容通过 MonitorShell 包装起来
+      return (
+        <MonitorShell>
+          <MainApp />
+        </MonitorShell>
+      );
+    }
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
